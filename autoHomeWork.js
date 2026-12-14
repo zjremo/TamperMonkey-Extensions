@@ -9,9 +9,6 @@
 // @run-at       document-end
 // ==/UserScript==
 
-/*
-等待tbody出现，内部存放着所有的task 
-*/
 const curTaskKey = 'auto-homework-cur-taskId';
 const tasksCountKey = 'auto-homework-task_count';
 const taskBoardHref = 'auto-homework-taskBoardHref';
@@ -39,7 +36,6 @@ function waitElementRenderWithCond(selector, interval = 200, filter_text = '跳�
         }, interval);
     });
 }
-
 
 /*
 tbody下的孩子节点(task)全部渲染完毕

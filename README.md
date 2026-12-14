@@ -1,6 +1,6 @@
 # Extensions for TamperMonkey
 
-油猴脚本学习，一些学习脚本。
+油猴脚本学习，一些学习油猴扩展和js特性的脚本。
 
 ```text
 Ref: 

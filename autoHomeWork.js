@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         小雅作业自动批改
 // @namespace    https://bbs.tampermonkey.net.cn/
-// @version      3.2
+// @version      3.4
 // @description  自动化批改作业
 // @author       jrz
 // @match        https://nankai.ai-augmented.com/app/jx-web/mycourse/**/task
@@ -447,9 +447,6 @@ async function getQuestion() {
 }
 
 async function processReview() {
-    const reviewCount = 5; // 先设置改5份
-    let i = 0;
-
     // 获取题目
     const question = await getQuestion();
     if (question === null) {
@@ -459,12 +456,21 @@ async function processReview() {
     
     // 组装打分历史
     const scoreHistory = [];
-    while (i < reviewCount) {
+    while (true) {
+        // 先获取输入框，如果它是disabled，说明已经批改过，组装打分历史 
+        const scoreTextInput = await waitElementRender('input.ant-input-number-input');
+        if (scoreTextInput.disabled) {
+            scoreHistory.push(scoreTextInput.value);
+            // 点击下一位
+            const nextStudent = await waitElementRender('button.ant-btn.nextBtn.ant-btn-link')
+            nextStudent.click();
+            i++;
+            continue;
+        }
         // 1. 执行逻辑，获取打分 Todo
         const score = await callAI(question, scoreHistory);
         
         // 2. 填入分数到输入框 
-        const scoreTextInput = await waitElementRender('input.ant-input-number-input');
         // 2.1 直接对value修改，react组件的state还是没有改变。直接用原生setter赋值
         await setInputScore(scoreTextInput, score);
 
@@ -472,10 +478,15 @@ async function processReview() {
         const submitBtn = await waitElementRenderWithCond(".ant-form-item-children button.ant-btn.ant-btn-primary", interval=200, filter_text='提交批阅');
         submitBtn.click();
 
-        // // 4. 点击下一位
-        const nextStudentBtn = await waitElementRender('.ant-modal-confirm-btns button.ant-btn.ant-btn-primary')
-        nextStudentBtn.click();
-        i++;
+        // 4. 点击下一位
+        // nextStudentBtnCenter 点击提交批阅后弹出来，位于center部分
+        // nextStudentBtnBottom 下一位 位于底部 
+        const nextStudentBtnCenter = await waitElementRender('.ant-modal-confirm-btns button.ant-btn.ant-btn-primary')
+        const nextStudentBtnBottom = await waitElementRender('button.ant-btn.nextBtn.ant-btn-link'); 
+        if (nextStudentBtnCenter === null || (nextStudentBtnBottom != null && nextStudentBtnBottom.disabled)) { // 此时已经是最后一份，批改完成 
+            break;
+        }
+        nextStudentBtnCenter.click();
         console.log('[processReview] begin sleep...');
         await sleep(1000);
         console.log('[processReview] end sleep...');
@@ -548,7 +559,6 @@ if (location.href.includes('task')) {
 
             // 然后跳转到初始任务界面
             const backHref = localStorage.getItem(taskBoardHref);
-            location.href = backHref;
         } else {
             console.log(`本次没有完成批改, 开始自动化批改作业`)
             // 获取 去批阅 按钮
@@ -557,8 +567,9 @@ if (location.href.includes('task')) {
 
             // 批改任务处理
             await processReview();
-            return;
         }
+        // 回到初始任务页面
+        location.href = backHref;
     }) ();
 } else {
     console.log('location href not match our script!')

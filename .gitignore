@@ -1,1 +1,4 @@
 index*.html
+*.md
+!README.md
+*.png
